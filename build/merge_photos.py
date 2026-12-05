@@ -137,7 +137,72 @@ def load_stock(xlsx):
             if ti is None and ni is not None:
                 log("مفيش عمود 'التصنيف' - الجلابية بتتعرف من اسم الصنف (أي اسم فيه 'ثوب' = ثوب)")
             return _read_rows(rows[hi + 1:], ci, qi, wcols, ti, ni, ui)
+    raw = _raw_oracle(wb[wb.sheetnames[0]], wnames)
+    if raw is not None:
+        return raw
     sys.exit("مش لاقي في تقرير المخزون عمود 'كود الصنف' ومعاه 'المستودعات الرئيسية' أو أعمدة المخازن")
+
+
+_RAW_SKIP = {"كود الفرع", "كود الصنف", "حتى تاريخ", "النظام :", "الشركة :", "السنة :", "من كود فرع",
+             "إلى كود فرع", "من كود مخزن", "الى كود مخزن", "من كود صنف", "الى كود صنف", "ارصدة صفرية"}
+
+
+def _raw_oracle(ws, wnames):
+    """تقرير Oracle الخام (رصيد المخزن فى يوم معين) زي ما بيطلع من السيستم من غير فك:
+    سطر "كود المخزن" بيحدد المخزن، والكود في B والاسم في D والوحدة في F والرصيد في G.
+    الإجماليات الفرعية (كودها بادئة للكود اللي قبلها ومن غير وحدة) بتتشال، والوحدة اللي في سطر لوحدها
+    بتاعة الصنف اللي بعدها. وبيتأكد إن مجموع كل مخزن رئيسي = "اجمالي المخزن" في التقرير."""
+    rows = list(ws.iter_rows(values_only=True))
+    if not any(isinstance(r[1] if len(r) > 1 else None, str) and _norm(r[1]) == "كود المخزن" for r in rows[:40]):
+        return None
+    want = {_wh(n): lbl for n, (_, lbl) in zip(wnames, WAREHOUSES)}
+    cur = None; prev = None; pend = None; found = set()
+    data = {}; sums = {}; tots = {}
+    for r in rows:
+        r = (list(r) + [None] * 7)[:7]
+        b, d, f, g = r[1], r[3], r[5], r[6]
+        nb = _norm(b) if isinstance(b, str) else None
+        if nb == "كود المخزن":
+            cur = want.get(_wh(r[4])); prev = None; pend = None
+            if cur:
+                found.add(cur)
+            continue
+        if nb and nb.startswith("اجمال"):
+            if nb == "اجمالي المخزن" and cur and isinstance(g, (int, float)):
+                tots[cur] = g
+            continue
+        if b is None:
+            if f is not None and g is None:
+                pend = _norm(f)
+            continue
+        if nb in _RAW_SKIP:
+            continue
+        code = (format(b, ".0f") if isinstance(b, (int, float)) else str(b).strip())
+        if not code.isdigit():
+            continue
+        if f is None:
+            if prev and prev.startswith(code) and code != prev:
+                continue                                   # إجمالي فرعي
+            if not pend:
+                continue
+            f, pend = pend, None
+        prev = code
+        if cur is None or not isinstance(g, (int, float)) or not g:
+            continue
+        e = data.setdefault(code, {"n": d, "u": _norm(f), "w": {}})
+        e["w"][cur] = e["w"].get(cur, 0) + g
+        sums[cur] = sums.get(cur, 0) + g
+    if not found:
+        return None
+    for lbl in found:
+        if lbl in tots and abs(sums.get(lbl, 0) - tots[lbl]) > 0.01:
+            sys.exit(f"تقرير Oracle الخام: مجموع مخزن {lbl} = {sums.get(lbl, 0):.3f} مش مطابق لاجمالي المخزن {tots[lbl]:.3f}")
+    log("تقرير المخزون: تقرير Oracle خام (من غير فك) - "
+        + "، ".join(f"{lbl} {sums.get(lbl, 0):,.3f} (مطابق للتقرير)" for lbl in found))
+    lbls = [lbl for _, lbl in WAREHOUSES]
+    head = ["كود الصنف", "اسم الصنف", "الوحدة"] + lbls
+    body = [[c, e["n"], e["u"]] + [e["w"].get(l) for l in lbls] for c, e in data.items()]
+    return _read_rows(body, 0, None, [(3 + i, l) for i, l in enumerate(lbls)], None, 1, 2)
 
 
 def _read_rows(rows, ci, qi, wcols, ti=None, ni=None, ui=None):
