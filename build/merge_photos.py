@@ -809,7 +809,7 @@ def main():
     npt = os.path.join(ROOT, "build", "new_products.txt")
     if os.path.exists(npt):
         newp |= set(re.findall(r"0*(1\d{13})", open(npt, encoding="utf-8").read()))
-    for it in items:
+    for it in items + lowlist:   # الكروت وجدول أقل من 20 درزن
         if it["c"] in newp:
             it["n"] = 1
         else:
@@ -826,8 +826,8 @@ def main():
     if disc:
         log(f"مخفض: {len(shown_d)} صنف ظاهر من {len(disc)} كود في القائمة "
             f"(الباقي رصيده أقل من درزن أو الكود مش 14 رقم أو مش في المخزون)")
-    miss_new = sorted(newp - {it["c"] for it in items})
-    log(f"منتج جديد: {sum(1 for it in items if it.get('n'))} صنف"
+    miss_new = sorted(newp - {it["c"] for it in items + lowlist})
+    log(f"منتج جديد: {sum(1 for it in items + lowlist if it.get('n'))} صنف"
         + (f" — مش ظاهرين في الكتالوج: {miss_new}" if miss_new else ""))
 
     apply_first_seen(items)
