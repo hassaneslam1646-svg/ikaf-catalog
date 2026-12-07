@@ -179,6 +179,15 @@ html[dir="ltr"] .mark .dt{direction:ltr}
 .lb-img .ph img{width:40%;max-height:none}
 .pendbtn{border:1px dashed var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer;margin-inline-start:8px}
 .pendbtn[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.favs{margin-inline-start:auto;flex:none;border:0;background:transparent;padding:2px 2px;line-height:1;font-size:21px;color:#B8BCCB;cursor:pointer}
+.favs.on{color:#E8A317}
+.lbfav{border:1px solid var(--line);background:var(--surface-2);color:#B8BCCB;border-radius:10px;width:40px;height:40px;font-size:22px;line-height:1;cursor:pointer;flex:none;margin-inline-start:auto}
+.lbfav.on{color:#E8A317}
+.lbfav + .x{margin-inline-start:0}
+.favt{color:#E8A317;font-size:14px}
+.toast:has(.undo){display:flex;align-items:center;width:max-content;max-width:92vw}
+.toast .undo{white-space:nowrap;flex:none;background:transparent;border:0;color:#FFC94D;font:inherit;font-weight:700;margin-inline-start:10px;cursor:pointer;text-decoration:underline}
+
 .newb{position:absolute;top:8px;inset-inline-end:8px;background:#1E9E57;color:#fff;font-size:11.5px;font-weight:700;
   padding:3px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:1}
 .newtag{display:inline-block;background:#1E9E57;color:#fff;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;margin-inline-start:8px;vertical-align:middle}
@@ -453,6 +462,9 @@ html[dir="ltr"] .mark .dt{direction:ltr}
     enterName:['اكتب اسمك الأول','Enter your name first'], fileFail:['حصلت مشكلة في تجهيز الملف','Could not prepare the file'],
     iosAppDl:['تعذّر إرفاق الإكسيل من التطبيق — اتبعت الملخص نص، ولو محتاج الملف افتح اللينك من Safari','Could not attach the Excel from the app — summary sent as text; open the link in Safari for the file'],
     fileDl:['(الملف اتنزّل على الجهاز — ابعته في نفس المحادثة)','(The file was downloaded — send it in the same chat)'],
+    favB:['★ المفضلة','★ Favorites'], favAdd:['اتضاف للمفضلة','Added to favorites'], favDel:['اتشال من المفضلة','Removed from favorites'],
+    favEmpty:['مفيش أصناف في المفضلة لسه — دوس على النجمة ☆ في أي صنف عشان تحفظه هنا','No favorites yet — tap the ☆ on any item to save it here'],
+    sentClr:['الطلب اتبعت والسلة اتفرّغت','Order sent, cart cleared'], undo:['رجّع السلة','Undo'],
     sentQ:['الطلب اتبعت؟ تفرّغ السلة؟','Order sent? Clear the cart?'], prepFile:['جاري تجهيز الملف…','Preparing file…'],
     oTitle:['طلب مندوب — شركة اكاف العربية','Sales order — IKAF Arabian Company'], oRep:['المندوب','Sales rep'], oDate:['التاريخ','Date'], oNotes:['ملاحظات','Notes'],
     oNo:['م','#'], oTotal:['الإجمالي','Total'], oAvail:['المتاح وقت الطلب','Available at order time'], oAv:['متاح ','Avail. '], oSheet:['الطلب','Order'],
@@ -586,6 +598,23 @@ html[dir="ltr"] .mark .dt{direction:ltr}
   var THR=ITEMS.filter(function(it){ return it.t && it.tk==='r'; }).length, THM=ITEMS.filter(function(it){ return it.t && it.tk==='m'; }).length;
   var onlyDisc=false, DISCN=ITEMS.concat(LOWS).filter(function(it){ return it.d; }).length;
   var onlyLow=false;   // فلتر "أقل من 20 درزن": الجدول بس من غير الكروت
+  // المفضلة: بتتحفظ على جهاز المندوب بس (localStorage)
+  var FAVKEY='ikaf-fav-v1', fav={}, onlyFav=false;
+  try{ fav=JSON.parse(localStorage.getItem(FAVKEY)||'{}')||{}; }catch(e){ fav={}; }
+  function fk(it){ return it.t ? 't'+it.mn+'|'+it.k+'|'+it.cl+'|'+it.b : it.c; }
+  function isFav(it){ return !!fav[fk(it)]; }
+  function favN(){ return ITEMS.concat(LOWS).filter(isFav).length; }
+  function toggleFav(it){
+    var k=fk(it); if(fav[k]) delete fav[k]; else fav[k]=1;
+    try{ localStorage.setItem(FAVKEY, JSON.stringify(fav)); }catch(e){}
+    gc(fav[k]?'fav-add':'fav-del');
+    toast(t(fav[k]?'favAdd':'favDel'));
+    if(onlyFav){ render(); return; }
+    var on=!!fav[k];
+    [].forEach.call(grid.querySelectorAll('.favs[data-k="'+k.replace(/"/g,'')+'"]'),function(s){ s.classList.toggle('on',on); s.textContent=on?'★':'☆'; s.setAttribute('aria-pressed',String(on)); });
+    var fb=countEl.querySelector('.favbtn'); if(fb) fb.textContent=t('favB')+' '+favN();
+    renderLow();
+  }
   function filtered(list){
     var raw=q.value.trim(), d=digits(raw), t=norm(raw);
     return (list||cardPool()).filter(function(it){
@@ -596,6 +625,7 @@ html[dir="ltr"] .mark .dt{direction:ltr}
       if(onlyNew && !it.n) return false;
       if(onlyDisc && !it.d) return false;
       if(onlyThobe && !(it.t && it.tk===onlyThobe)) return false;
+      if(onlyFav && !isFav(it)) return false;
       if(!raw) return true;
       if(d && it._codes.indexOf(d)!==-1) return true;
       // "عادي" في البحث = موديل مش مطرز (الموديل اللي فيه "مطرز عرض عادى" يعني عرض عادي بس هو مطرز)
@@ -643,9 +673,12 @@ html[dir="ltr"] .mark .dt{direction:ltr}
       ((it.n||it.d)?'<span class="tags end">'+(it.n?'<span class="newb">'+t('newB')+'</span>':'')+(it.d?'<span class="discb">'+t('disc')+'</span>':'')+'</span>':'')+
       ((isPending(it) || (it.t && !(it.g&&it.g.length))) ? PHh() : '<img loading="lazy" decoding="async" src="'+thumbSrc(it)+'" alt="'+t('codeAlt')+it.c+'">')+
       '<span class="meta"><span class="code">'+(it.t ? thobeFab(it) : it.c)+'</span>'+
-      '<span class="metarow">'+(it.t ? '<span class="badge tb">'+t('modelNo')+' '+it.mn+'</span>' : '<span class="badge">'+it.r+'</span>')+qtyHtml+picsHtml+'</span>'+
+      '<span class="metarow">'+(it.t ? '<span class="badge tb">'+t('modelNo')+' '+it.mn+'</span>' : '<span class="badge">'+it.r+'</span>')+qtyHtml+picsHtml+
+      '<span class="favs'+(isFav(it)?' on':'')+'" role="button" tabindex="0" data-k="'+fk(it).replace(/"/g,'')+'" aria-pressed="'+isFav(it)+'" aria-label="'+t('favB')+'">'+(isFav(it)?'★':'☆')+'</span></span>'+
       '<span class="model">'+tv('m',it.m)+(it.cl?' · <b class="clr">'+tv('cl',it.cl)+'</b>':'')+'</span></span>';
-    b.addEventListener('click',function(){ cur=shown; open(shown.indexOf(it)); });
+    b.addEventListener('click',function(e){
+      if(e.target.closest && e.target.closest('.favs')){ e.stopPropagation(); toggleFav(it); return; }
+      cur=shown; open(shown.indexOf(it)); });
     return b;
   }
 
@@ -684,6 +717,7 @@ html[dir="ltr"] .mark .dt{direction:ltr}
       : nAll===ALLN
       ? t('allItems')+' — <b>'+ALLN+'</b>'+(LANG==='en'?'':t('items'))
       : '<b>'+nAll+'</b>'+t('of')+ALLN+t('items'))
+      + '<button type="button" class="pendbtn favbtn" aria-pressed="'+onlyFav+'">'+t('favB')+' '+favN()+'</button>'
       + (DISCN ? '<button type="button" class="pendbtn discbtn" aria-pressed="'+onlyDisc+'">'+t('disc')+' '+DISCN+'</button>' : '')
       + (NEWN ? '<button type="button" class="pendbtn newbtn" aria-pressed="'+onlyNew+'">'+t('newB')+' '+NEWN+'</button>' : '')
       + (THR ? '<button type="button" class="pendbtn thobebtn" data-tk="r" aria-pressed="'+(onlyThobe==='r')+'">'+t('thobeR')+' '+THR+'</button>' : '')
@@ -691,16 +725,19 @@ html[dir="ltr"] .mark .dt{direction:ltr}
       + (PENDN ? '<button type="button" class="pendbtn pend" aria-pressed="'+onlyPend+'">'+t('pendB')+' '+PENDN+'</button>' : '')
       + (lowPool().filter(inWh).length ? '<button type="button" class="pendbtn lowbtn" aria-pressed="'+onlyLow+'">'+t('lowB')+' '+lowPool().filter(inWh).length+' <span class="note">'+t('lowNote')+'</span></button>' : '');
     // الفلاتر التلاتة واحد بس شغال في نفس الوقت
+    var fvb=countEl.querySelector('.favbtn');
+    fvb.addEventListener('click',function(){ onlyFav=!onlyFav; onlyNew=onlyPend=onlyLow=onlyDisc=onlyThobe=false; lowOpen=null; gc('fav-filter'); render(); window.scrollTo(0,0); });
+    if(onlyFav && !nAll){ empty.hidden=true; grid.innerHTML='<p class="favempty" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:30px 10px">'+t('favEmpty')+'</p>'; }
     var nb=countEl.querySelector('.newbtn');
-    if(nb) nb.addEventListener('click',function(){ onlyNew=!onlyNew; onlyPend=onlyLow=onlyDisc=onlyThobe=false; render(); });
+    if(nb) nb.addEventListener('click',function(){ onlyNew=!onlyNew; onlyPend=onlyLow=onlyDisc=onlyThobe=onlyFav=false; render(); });
     countEl.querySelectorAll('.thobebtn').forEach(function(bt){ bt.addEventListener('click',function(){
-      var k=bt.getAttribute('data-tk'); onlyThobe = (onlyThobe===k) ? false : k; onlyNew=onlyPend=onlyLow=onlyDisc=false; render(); }); });
+      var k=bt.getAttribute('data-tk'); onlyThobe = (onlyThobe===k) ? false : k; onlyNew=onlyPend=onlyLow=onlyDisc=onlyFav=false; render(); }); });
     var db=countEl.querySelector('.discbtn');
-    if(db) db.addEventListener('click',function(){ onlyDisc=!onlyDisc; onlyNew=onlyPend=onlyLow=onlyThobe=false; lowOpen=null; render(); });
+    if(db) db.addEventListener('click',function(){ onlyDisc=!onlyDisc; onlyNew=onlyPend=onlyLow=onlyThobe=onlyFav=false; lowOpen=null; render(); });
     var pb=countEl.querySelector('.pendbtn.pend');
-    if(pb) pb.addEventListener('click',function(){ onlyPend=!onlyPend; onlyNew=onlyLow=onlyDisc=onlyThobe=false; render(); });
+    if(pb) pb.addEventListener('click',function(){ onlyPend=!onlyPend; onlyNew=onlyLow=onlyDisc=onlyThobe=onlyFav=false; render(); });
     var lwb=countEl.querySelector('.lowbtn');
-    if(lwb) lwb.addEventListener('click',function(){ onlyLow=!onlyLow; onlyNew=onlyPend=onlyDisc=onlyThobe=false; lowOpen=null; render(); window.scrollTo(0,0); });
+    if(lwb) lwb.addEventListener('click',function(){ onlyLow=!onlyLow; onlyNew=onlyPend=onlyDisc=onlyThobe=onlyFav=false; lowOpen=null; render(); window.scrollTo(0,0); });
     renderLow();
   }
 
@@ -708,7 +745,7 @@ html[dir="ltr"] .mark .dt{direction:ltr}
   var lowSec=document.getElementById('lowsec'), lowBody=document.getElementById('lowbody'),
       lowTgl=document.getElementById('lowtgl'), lowOpen=null, lowShown=[];
   lowTgl.addEventListener('click',function(){ lowOpen=!lowIsOpen(); renderLow(); });
-  function lowIsOpen(){ return onlyLow || (lowOpen==null && (onlyDisc||onlyNew)) || (lowOpen!=null ? lowOpen : !!(active||mat||q.value.trim())); }
+  function lowIsOpen(){ return onlyLow || (lowOpen==null && (onlyDisc||onlyNew||onlyFav)) || (lowOpen!=null ? lowOpen : !!(active||mat||q.value.trim())); }
   function renderLow(){
     // "جاري التصوير" فلتر للكروت بس؛ "منتج جديد" بيشمل الجدول كمان
     if(!lowPool().length || onlyPend || onlyThobe){ lowSec.hidden=true; return; }
@@ -728,7 +765,7 @@ html[dir="ltr"] .mark .dt{direction:ltr}
     if(!isOpen){ lowBody.textContent=''; return; }
     var h='<table class="lowtbl"><thead><tr><th>'+t('thCode')+'</th><th>'+t('thRatio')+'</th><th>'+t('thDet')+'</th><th style="text-align:center">'+t('qty')+'</th></tr></thead><tbody>';
     lowShown.forEach(function(it,i){
-      h+='<tr class="r" data-i="'+i+'"><td class="c">'+it.c+(it.n?'<br><span class="newt">'+t('newB')+'</span>':'')+(it.d?'<br><span class="disct">'+t('disc')+'</span>':'')+'</td><td><span class="badge">'+it.r+'</span></td>'+
+      h+='<tr class="r" data-i="'+i+'"><td class="c">'+(isFav(it)?'<span class="favt">★</span> ':'')+it.c+(it.n?'<br><span class="newt">'+t('newB')+'</span>':'')+(it.d?'<br><span class="disct">'+t('disc')+'</span>':'')+'</td><td><span class="badge">'+it.r+'</span></td>'+
         '<td class="d">'+tv('m',it.m)+(it.k?' · '+tv('k',it.k):'')+(it.cl?' · <b>'+tv('cl',it.cl)+'</b>':'')+'</td>'+
         '<td class="qn">'+qOf(it)+(cart[it.c]?'<span class="inc">'+t('inCart')+' '+cart[it.c]+'</span>':'')+'</td></tr>';
     });
@@ -780,6 +817,7 @@ html[dir="ltr"] .mark .dt{direction:ltr}
       '<button class="gnav next" type="button" data-a="gnext" aria-label="'+t('next')+'">'+(LANG==='en'?'&#8250;':'&#8249;')+'</button>'+
       '<span class="gcount" dir="ltr"></span></div><div class="lb-side">'+
       '<div class="lb-head"><div><p class="lb-title">'+t('itemCode')+'<span class="newtag" hidden>'+t('newB')+'</span><span class="disctag" hidden>'+t('disc')+'</span></p><div class="lb-code"></div></div>'+
+      '<button class="lbfav" type="button" data-a="fav" aria-label="'+t('favB')+'">☆</button>'+
       '<button class="x" type="button" data-a="close" aria-label="'+t('close')+'">×</button></div>'+
       '<dl class="kv">'+
       '<dt class="k-r">'+t('ratio')+'</dt><dd class="v-r"><span class="bigbadge"></span></dd>'+
@@ -815,6 +853,7 @@ html[dir="ltr"] .mark .dt{direction:ltr}
       else if(a==='addsz') addSizesFromLb();
       else if(a==='gprev') gstep(-1);
       else if(a==='gnext') gstep(1);
+      else if(a==='fav'){ var fi=cur[idx]; if(fi){ toggleFav(fi); setLbFav(fi); } }
     });
   }
 
@@ -869,8 +908,10 @@ html[dir="ltr"] .mark .dt{direction:ltr}
     var s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
   }
 
+  function setLbFav(it){ var b=lb.querySelector('.lbfav'), on=isFav(it); b.classList.toggle('on',on); b.textContent=on?'★':'☆'; b.setAttribute('aria-pressed',String(on)); }
   function fill(){
     var it=cur[idx]; if(!it) return;
+    setLbFav(it);
     gi=0; showPic();
     lb.querySelector('.lb-code').textContent=it.c;
     lb.querySelector('.lb-title .newtag').hidden=!it.n;
@@ -1087,7 +1128,7 @@ html[dir="ltr"] .mark .dt{direction:ltr}
   }
   function downloadAndWa(f, text){
     var iosApp=navigator.standalone===true;
-    if(iosApp){ toast(t('iosAppDl')); window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank'); return; }
+    if(iosApp){ toast(t('iosAppDl')); window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank'); return false; }
     var a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=f.name; document.body.appendChild(a); a.click(); a.remove();
     window.open('https://wa.me/?text='+encodeURIComponent(text+'\n'+t('fileDl')),'_blank');
   }
@@ -1106,7 +1147,7 @@ html[dir="ltr"] .mark .dt{direction:ltr}
     // الكمبيوتر: شاشة مشاركة ويندوز/ماك مش بتقبل ملف إكسيل لواتساب ← ننزّل الملف ونفتح واتساب على طول
     var mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Mac/.test(navigator.platform||''));
     var canFiles=false; if(mobile){ try{ canFiles=!!(navigator.share && navigator.canShare && navigator.canShare({files:[f]})); }catch(e){} }
-    if(!canFiles){ gc('order-whatsapp-file'); resetShareBtn(); downloadAndWa(f, text); return; }
+    if(!canFiles){ gc('order-whatsapp-file'); resetShareBtn(); if(downloadAndWa(f, text)!==false) afterShare(); return; }
     // الملخص بيتنسخ عشان المندوب يلزقه مع الملف لو حب (إرسال ملف + نص مع بعض بيفشل على واتساب الآيفون)
     try{ navigator.clipboard && navigator.clipboard.writeText(text).catch(function(){}); }catch(e){}
     var p; try{ p=navigator.share({files:[f]}); }catch(e){ p=Promise.reject(e); }
@@ -1115,7 +1156,7 @@ html[dir="ltr"] .mark .dt{direction:ltr}
       if(n==='AbortError'){ resetShareBtn(); return; }            // المندوب قفل شاشة المشاركة بنفسه
       gc('order-file-retry-'+n);
       // تاني مرة تفشل: ننزّل الملف ونفتح واتساب بدل ما المندوب يفضل يضغط
-      if(pendingFile){ gc('order-whatsapp-file'); resetShareBtn(); downloadAndWa(f, text); return; }
+      if(pendingFile){ gc('order-whatsapp-file'); resetShareBtn(); if(downloadAndWa(f, text)!==false) afterShare(); return; }
       // الملف جاهز: الضغطة الجاية بتفتح المشاركة على طول من غير أي تجهيز
       pendingFile=f; btn.textContent=t('tapAgain'); btn.disabled=false;
     });
@@ -1126,9 +1167,17 @@ html[dir="ltr"] .mark .dt{direction:ltr}
     var text=summary(rep)+(notes?'\n'+t('oNotes')+': '+notes:'');
     gc('order-whatsapp-text');
     window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+    afterShare();
   }
+  // بعد إرسال الطلب السلة بتتفرّغ لوحدها، ومعاها زرار "رجّع السلة" لو الإرسال ماتمّش
   function afterShare(){
-    if(confirm(t('sentQ'))){ cart={}; persist(); drawCart(); closeCart(); }
+    var back=JSON.stringify(cart), notesEl=cartEl.querySelector('.notes'), backN=notesEl?notesEl.value:'';
+    cart={}; if(notesEl) notesEl.value=''; persist(); drawCart(); closeCart();
+    toast(t('sentClr'), 8000);
+    var tt=document.querySelector('.toast'); if(!tt) return;
+    var u=document.createElement('button'); u.type='button'; u.className='undo'; u.textContent=t('undo');
+    u.addEventListener('click',function(){ try{ cart=JSON.parse(back)||{}; }catch(e){} if(notesEl) notesEl.value=backN; persist(); tt.remove(); gc('order-undo'); });
+    tt.appendChild(u);
   }
 
   /* ---------- عدّاد الزيارات (GoatCounter) - مش ظاهر للزوار ---------- */
