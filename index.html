@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مخزون إكاف — انتقل للرابط الجديد</title>
+<meta name="robots" content="noindex">
+<script>
+(function(){
+  var NEW = 'https://ikaf-group.github.io/ikaf-catalog/';
+  var rest = location.pathname.replace(/^\/ikaf-catalog\/?/, '');
+  var target = NEW + rest + location.search + location.hash;
+  // نشيل النسخة القديمة المحفوظة على الموبايل علشان متظهرش تاني
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); });
+    }
+    if (window.caches) { caches.keys().then(function(ks){ ks.forEach(function(k){ caches.delete(k); }); }); }
+  } catch (e) {}
+  setTimeout(function(){ location.replace(target); }, 300);
+  document.addEventListener('DOMContentLoaded', function(){
+    var a = document.getElementById('go'); if (a) a.href = target;
+  });
+})();
+</script>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:#0a1b3d;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;text-align:center}
+  a{color:#9fc1ff;font-size:18px}
+  p{margin:8px 24px;line-height:1.7}
+</style>
+</head>
+<body>
+  <div>
+    <p>تطبيق مخزون إكاف اتنقل لرابط جديد… جاري التحويل</p>
+    <p><a id="go" href="https://ikaf-group.github.io/ikaf-catalog/">لو التحويل ما اشتغلش اضغط هنا</a></p>
+  </div>
+</body>
+</html>
